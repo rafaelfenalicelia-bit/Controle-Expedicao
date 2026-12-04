@@ -3339,6 +3339,8 @@ function exportarResumoProg(){
       porDiaMaq[d][m]+= qtdEmFardos(p, it.qtd, m);
     });
   });
+  // sem números quebrados: arredonda cada célula; os totais somam as células já arredondadas (a tabela fecha)
+  dias.forEach(d=>maqs.forEach(m=>{ porDiaMaq[d][m]=Math.round(porDiaMaq[d][m]); }));
   const totMaq={'6X5':0,'30X1':0,'10X1':0};
   let maqBody='';
   maqs.forEach(m=>{
@@ -6466,7 +6468,7 @@ setInterval(()=>{
 initAuth();
 
 // ===== Versão do app + atualização automática =====
-const APP_VERSAO = 'v154';   // <- número trocado a cada atualização
+const APP_VERSAO = 'v155';   // <- número trocado a cada atualização
 (function(){
   const tag=document.getElementById('ver-tag'); if(tag) tag.textContent=APP_VERSAO;
   const lv=document.getElementById('login-ver');
