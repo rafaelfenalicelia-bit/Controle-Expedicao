@@ -359,6 +359,13 @@ textarea:focus{outline:none;border-color:var(--red);box-shadow:0 0 0 2px rgba(20
 #est-insumos{display:none}
 #est-insumos.active{display:block}
 .ins-tbl{border-collapse:collapse;width:100%;min-width:520px}
+.ins-tbl td small{display:block;font-size:10px;color:#A09090;text-decoration:line-through;font-weight:400}
+.ins-tbl td.ins-cob{color:#2E7D32;font-weight:800;font-size:15px}
+.ins-desc{background:#EEF7EE;border:1px solid #B9DDBA;border-radius:10px;padding:10px 12px;margin:0 0 10px;font-size:12px;color:#1B5E20}
+.ins-desc b.t{display:block;margin-bottom:6px}
+.ins-desc table{width:100%;border-collapse:collapse;font-size:12px;color:#234}.ins-desc td{padding:2px 4px}.ins-desc td.n{text-align:right;font-weight:700}
+.ins-desc th{text-align:right;font-size:10px;color:#557;font-weight:700;padding:2px 4px}.ins-desc th:first-child{text-align:left}
+.ins-desc-leg{font-size:11px;color:#557;margin-top:6px;line-height:1.4}
 .ins-tbl thead th{background:#141414;color:#fff;font-size:11px;text-transform:uppercase;padding:8px 8px;text-align:center;white-space:nowrap;border-right:1px solid #333}
 .ins-tbl thead th.tot{background:#333}
 .ins-tbl tbody td{border-right:1px solid var(--border);border-bottom:1px solid var(--border);padding:7px 8px;text-align:center;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -1076,8 +1083,10 @@ textarea:focus{outline:none;border-color:var(--red);box-shadow:0 0 0 2px rgba(20
       <div class="frow">
         <button class="btn btn-sm btn-primary" onclick="insumosEstaSemana()">📆 Esta semana (seg–sex)</button>
         <button class="btn btn-sm" onclick="insumosLimpar()">Ver tudo</button>
+        <button class="btn btn-sm" id="ins-btn-desc" style="display:none" onclick="insToggleDesconto()">➖ Descontar estoque</button>
       </div>
     </div>
+    <div id="ins-desc-info"></div>
     <div style="overflow:auto;border:1px solid var(--border);border-radius:var(--rlg);background:var(--surface)">
       <table class="ins-tbl"><thead id="ins-head"></thead><tbody id="ins-body"></tbody></table>
     </div>
@@ -2576,26 +2585,74 @@ function tipoInsumo(nome,tp){
   return null; // não é insumo de arroz (batata, farinha, etc.)
 }
 function insNf(v){ return v? Math.round(v).toLocaleString('pt-BR') : '<span class="ins-zero">—</span>'; }
+// ----- Descontar estoque do dia (por enquanto só para o administrador) -----
+let _insDescontar=false;
+function insPodeDescontar(){ return !!(usuarioAtual && usuarioAtual.role==='admin'); }
+function insToggleDesconto(){ if(!insPodeDescontar()) return; _insDescontar=!_insDescontar; renderInsumos(); }
+// granel da contagem → linha do insumo (Arroz Cão fica de fora: tipoInsumo não reconhece)
+function insLinhaGranel(p){
+  const t=tipoInsumo(p.nome, ''); if(!t || t==='mix') return null;
+  return { t, cat: /ESPECIAL/i.test(p.nome||'') ? 'especial' : 'normal' };
+}
 function renderInsumos(){
   const ini=(document.getElementById('ins-ini')||{}).value||'';
   const fim=(document.getElementById('ins-fim')||{}).value||'';
-  const cf=cargas.filter(c=>{ const d=c.data||''; if(!d) return false; if(ini&&d<ini)return false; if(fim&&d>fim)return false; return true; });
-  const porDia={};
+  const cf=cargas.filter(c=>{ const d=c.data||''; if(!d) return false; if(ini&&d<ini)return false; if(fim&&d>fim)return false; return true; })
+                 .sort((a,b)=>(a.data||'').localeCompare(b.data||''));   // ordem dos dias; dentro do dia, a ordem da lista
+  const podeDesc=insPodeDescontar(); if(!podeDesc) _insDescontar=false;
+  const desc=_insDescontar;
+  { const bt=document.getElementById('ins-btn-desc'); if(bt){ bt.style.display=podeDesc?'':'none';
+      bt.textContent=desc?'✅ Descontando estoque':'➖ Descontar estoque';
+      bt.style.background=desc?'#1B5E20':''; bt.style.color=desc?'#fff':''; bt.style.borderColor=desc?'#1B5E20':''; } }
+  const porDia={}, porDiaOrig={};
   const zero=()=>({parbo:{normal:0,especial:0},polido:{normal:0,especial:0},integral:{normal:0,especial:0}});
+  // estoque: produto pronto (unidades por código) e granel (kg por linha)
+  const estT=desc?estoqueMatrizTotal():{};
+  const restUn={}, granel=zero();
+  const prontoKg={parbo:0,polido:0,integral:0};
+  if(desc){
+    Object.keys(estT).forEach(cod=>{ const q=+estT[cod]||0; if(q<=0) return; const p=PMAP[cod]; if(!p) return;
+      if(p.granel || p.tp==='GRANEL'){ const l=insLinhaGranel(p); if(l) granel[l.t][l.cat]+=q; return; }
+      const t=tipoInsumo(p.nome,p.tp); if(!t) return;
+      restUn[cod]=q; const kg=q*(p.peso||0);
+      if(t==='mix'){ prontoKg.parbo+=kg/2; prontoKg.polido+=kg/2; } else prontoKg[t]+=kg;
+    });
+  }
+  const granelIni=JSON.parse(JSON.stringify(granel));
   cf.forEach(c=>{
     const cat=c.especial?'especial':'normal';
     const d=c.data;
-    if(!porDia[d]) porDia[d]=zero();
+    if(!porDia[d]){ porDia[d]=zero(); porDiaOrig[d]=zero(); }
     c.itens.forEach(it=>{
       const t=tipoInsumo(it.nome,it.tp); if(!t) return;
       const p=PMAP[it.cod];
       const pu=p?(p.peso||0):0;
-      const granel=p?p.granel:it.granel;
-      const kg=(granel||pu<=0)?(it.qtd||0):(it.qtd||0)*pu;   // granel/sem peso unitário: a qtd já é o kg
-      if(t==='mix'){ porDia[d].parbo[cat]+=kg/2; porDia[d].polido[cat]+=kg/2; }
-      else porDia[d][t][cat]+=kg;
+      const granelIt=p?p.granel:it.granel;
+      const kgDe=q=>(granelIt||pu<=0)?q:q*pu;   // granel/sem peso unitário: a qtd já é o kg
+      const kgOrig=kgDe(it.qtd||0);
+      let q=it.qtd||0;
+      if(desc && !granelIt){   // 1º desconto: produto pronto do mesmo item (parcial vale)
+        const ce=ALIAS_MAP[it.cod]||it.cod; const usa=Math.min(restUn[ce]||0, q);
+        if(usa>0){ restUn[ce]-=usa; q-=usa; }
+      }
+      const kg=kgDe(q);
+      if(t==='mix'){ porDia[d].parbo[cat]+=kg/2; porDia[d].polido[cat]+=kg/2; porDiaOrig[d].parbo[cat]+=kgOrig/2; porDiaOrig[d].polido[cat]+=kgOrig/2; }
+      else { porDia[d][t][cat]+=kg; porDiaOrig[d][t][cat]+=kgOrig; }
     });
   });
+  if(desc){   // 2º desconto: granel da contagem, dia após dia, enquanto houver saldo
+    Object.keys(porDia).sort().forEach(d=>['parbo','polido','integral'].forEach(t=>['normal','especial'].forEach(cat=>{
+      const usa=Math.min(granel[t][cat], porDia[d][t][cat]); granel[t][cat]-=usa; porDia[d][t][cat]-=usa;
+    })));
+  }
+  { const box=document.getElementById('ins-desc-info'); if(box){
+      if(!desc) box.innerHTML='';
+      else { const fk=n=>n>0?Math.round(n).toLocaleString('pt-BR')+' kg':'—';
+        const dc=dataEmp&&dataEmp.MATRIZ?fmtData(dataEmp.MATRIZ):'', at=atualizadoEmp&&atualizadoEmp.MATRIZ?fmtDataHora(atualizadoEmp.MATRIZ):'';
+        const lin=[['parbo','Parbo'],['polido','Polido'],['integral','Integral']].map(([t,l])=>`<tr><td>${l}</td><td class="n">${fk(prontoKg[t])}</td><td class="n">${fk(granelIni[t].normal)}</td><td class="n">${fk(granelIni[t].especial)}</td></tr>`).join('');
+        box.innerHTML=`<div class="ins-desc"><b class="t">📦 Estoque descontado — contagem Matriz${dc?' de '+dc:''}${at?' · atualizada '+at:''}</b>
+          <table><tr><th></th><th>Produto pronto</th><th>Granel normal</th><th>Granel especial</th></tr>${lin}</table>
+          <div class="ins-desc-leg">Número grande = <b>kg que ainda falta</b> · riscado = o programado · <b style="color:#2E7D32">✓</b> = o estoque cobre o dia. Produto pronto abate primeiro; depois o granel, na ordem dos dias. Granel especial só cobre carga especial.</div></div>`; } } }
   const dias=Object.keys(porDia).sort();
   const DIAS=['DOM','SEG','TER','QUA','QUI','SEX','SÁB'];
   const fmtCol=iso=>{ const [a,m,dd]=iso.split('-').map(Number); const dt=new Date(a,m-1,dd); return DIAS[dt.getDay()]+' '+String(dd).padStart(2,'0')+'/'+String(m).padStart(2,'0'); };
@@ -2612,10 +2669,15 @@ function renderInsumos(){
   tipos.forEach(([key,label])=>{
     [['normal','Normal',false],['especial','Especial',true]].forEach(([cat,catLabel,isEsp],idx)=>{
       let tl=0;
-      const cels=dias.map(d=>{ const v=porDia[d][key][cat]; tl+=v; return `<td>${insNf(v)}</td>`; }).join('');
+      let to=0;
+      const cels=dias.map(d=>{ const v=porDia[d][key][cat]; tl+=v;
+        if(!desc) return `<td>${insNf(v)}</td>`;
+        const o=porDiaOrig[d][key][cat]; to+=o;
+        if(o>0.5 && v<0.5) return `<td class="ins-cob">✓<small>${insNf(o)}</small></td>`;
+        return `<td>${insNf(v)}${(o-v)>0.5?`<small>${insNf(o)}</small>`:''}</td>`; }).join('');
       body+=`<tr class="${isEsp?'esp sep':''}">`;
       if(idx===0) body+=`<td class="tipo" rowspan="2">${label}</td>`;
-      body+=`<td class="cat">${catLabel}</td>${cels}<td class="tot">${insNf(tl)}</td></tr>`;
+      body+=`<td class="cat">${catLabel}</td>${cels}<td class="tot">${insNf(tl)}${desc&&(to-tl)>0.5?`<small>${insNf(to)}</small>`:''}</td></tr>`;
     });
   });
   document.getElementById('ins-body').innerHTML=body;
@@ -6468,7 +6530,7 @@ setInterval(()=>{
 initAuth();
 
 // ===== Versão do app + atualização automática =====
-const APP_VERSAO = 'v155';   // <- número trocado a cada atualização
+const APP_VERSAO = 'v156';   // <- número trocado a cada atualização
 (function(){
   const tag=document.getElementById('ver-tag'); if(tag) tag.textContent=APP_VERSAO;
   const lv=document.getElementById('login-ver');
