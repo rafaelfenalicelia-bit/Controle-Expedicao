@@ -272,9 +272,11 @@ textarea:focus{outline:none;border-color:var(--red);box-shadow:0 0 0 2px rgba(20
 .calc-dia-row:last-child{border-bottom:none}
 .calc-dia-nome{flex:1}
 .calc-dia-nome input{width:100%;border:none;background:transparent;font-family:inherit;font-size:13px;font-weight:600;color:var(--text);padding:3px 0}
-.calc-dia-horas{width:76px}
-.calc-dia-horas input{width:100%;padding:7px;border:1px solid var(--border);border-radius:7px;font-family:inherit;font-size:14px;text-align:center;background:#fafafa}
-.calc-dia-sub{width:96px;text-align:right;font-size:11px;color:var(--text3)}
+.calc-dia-hora{width:112px;flex-shrink:0;text-align:center}
+.calc-dia-hora input{width:100%;padding:7px 4px;border:1px solid var(--border);border-radius:7px;font-family:inherit;font-size:14px;text-align:center;background:#fafafa}
+.calc-dia-cab{padding:0 0 2px;border-bottom:none!important}.calc-dia-cab .calc-dia-hora{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.04em}
+.calc-dia-sub{width:86px;text-align:right;font-size:11px;color:var(--text3);line-height:1.3}.calc-dia-sub b{color:var(--text2)}
+@media (max-width:480px){ .calc-dia-row{gap:5px} .calc-dia-nome{flex:0 0 42px} .calc-dia-nome input{font-size:12px} .calc-dia-hora{width:auto;flex:1;min-width:0} .calc-dia-hora input{padding:7px 2px;font-size:14px} .calc-dia-hora input::-webkit-calendar-picker-indicator{display:none} .calc-dia-sub{width:58px} }
 .calc-dia-del{background:none;border:none;color:var(--red);cursor:pointer;font-size:15px;padding:4px;flex-shrink:0}
 .calc-add{width:100%;margin-top:10px;padding:9px;border:1px dashed var(--red);border-radius:8px;background:#FFF5F6;color:var(--red);font-family:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .calc-result{background:linear-gradient(135deg,#7A1020,#C8102E);color:#fff;border-radius:12px;padding:16px;text-align:center;margin-top:14px}
@@ -2957,7 +2959,21 @@ function fardosDaCarga(c){
 function limparDash(){ document.getElementById('d-ini').value=''; document.getElementById('d-fim').value=''; renderDash(); }
 
 // ===== Calculadora de produção =====
-let calcDias=[{nome:'Dia 1', horas:8}];
+let calcDias=[{nome:'Dia 1', ini:'06:00', fim:'14:00', horas:8}];
+// horas entre o início e o fim; fim menor ou igual ao início = passa da meia-noite (ex.: 06:00 → 04:00 = 22 h; 06:00 → 06:00 = 24 h)
+function _calcMin(h){ const m=/^(\d{1,2}):(\d{2})/.exec(h||''); return m? (+m[1])*60+(+m[2]) : null; }
+function calcHorasDe(d){
+  const a=_calcMin(d.ini), b=_calcMin(d.fim);
+  if(a==null||b==null) return 0;
+  let min=b-a; if(min<=0) min+=24*60;
+  return min/60;
+}
+function _calcHHMM(min){ min=((Math.round(min)%1440)+1440)%1440; return String(Math.floor(min/60)).padStart(2,'0')+':'+String(min%60).padStart(2,'0'); }
+// dias salvos no formato antigo (só o número de horas): vira início 06:00 e o fim correspondente
+function calcMigrarDia(d){
+  if(d.ini==null && d.fim==null){ const h=+d.horas||0; d.ini='06:00'; d.fim=h>0?_calcHHMM(360+h*60):''; }
+  d.horas=calcHorasDe(d); return d;
+}
 let _calcInit=false;
 function calcAbrir(){
   if(!_calcInit){ _calcInit=true; calcCarregar(); calcRenderDias(); }
@@ -2967,7 +2983,7 @@ function calcFechar(){ document.getElementById('calc-modal-bg').classList.remove
 const CALC_KEY='controle_calc_prod_v1';
 function calcCarregar(){
   try{ const s=JSON.parse(localStorage.getItem(CALC_KEY)||'null');
-    if(s){ if(Array.isArray(s.dias)&&s.dias.length) calcDias=s.dias;
+    if(s){ if(Array.isArray(s.dias)&&s.dias.length) calcDias=s.dias.map(calcMigrarDia);
       const k=document.getElementById('calc-kgh'); if(k&&s.kgh!=null) k.value=s.kgh;
       const f=document.getElementById('calc-fardo'); if(f&&s.fardo) f.value=s.fardo; }
   }catch(e){}
@@ -2981,11 +2997,12 @@ function calcSalvar(){
 }
 function calcRenderDias(){
   const box=document.getElementById('calc-dias'); if(!box) return;
-  let html='';
+  let html='<div class="calc-dia-row calc-dia-cab"><div class="calc-dia-nome"></div><div class="calc-dia-hora">Início</div><div class="calc-dia-hora">Fim</div><div class="calc-dia-sub"></div><span class="calc-dia-del" style="visibility:hidden">🗑</span></div>';
   calcDias.forEach((d,i)=>{
     html+=`<div class="calc-dia-row">
       <div class="calc-dia-nome"><input value="${(d.nome||'').replace(/"/g,'&quot;')}" oninput="calcSetNome(${i},this.value)" placeholder="Dia ${i+1}"></div>
-      <div class="calc-dia-horas"><input type="number" inputmode="decimal" value="${d.horas!=null?d.horas:''}" oninput="calcSetHoras(${i},this.value)" placeholder="h"></div>
+      <div class="calc-dia-hora"><input type="time" value="${d.ini||''}" onchange="calcSetHora(${i},'ini',this.value)" oninput="calcSetHora(${i},'ini',this.value)"></div>
+      <div class="calc-dia-hora"><input type="time" value="${d.fim||''}" onchange="calcSetHora(${i},'fim',this.value)" oninput="calcSetHora(${i},'fim',this.value)"></div>
       <div class="calc-dia-sub" id="calc-sub-${i}"></div>
       <button class="calc-dia-del" onclick="calcDelDia(${i})" title="Remover">🗑</button>
     </div>`;
@@ -2994,17 +3011,19 @@ function calcRenderDias(){
   calcProd();
 }
 function calcSetNome(i,v){ calcDias[i].nome=v; calcSalvar(); }
-function calcSetHoras(i,v){ calcDias[i].horas=parseFloat(v)||0; calcProd(); calcSalvar(); }
-function calcDelDia(i){ if(calcDias.length<=1){ calcDias=[{nome:'Dia 1',horas:0}]; } else { calcDias.splice(i,1); } calcRenderDias(); calcSalvar(); }
-function calcAddDia(){ calcDias.push({nome:'Dia '+(calcDias.length+1), horas:8}); calcRenderDias(); calcSalvar(); }
+function calcSetHora(i,campo,v){ calcDias[i][campo]=v; calcDias[i].horas=calcHorasDe(calcDias[i]); calcProd(); calcSalvar(); }
+function calcDelDia(i){ if(calcDias.length<=1){ calcDias=[{nome:'Dia 1',ini:'',fim:'',horas:0}]; } else { calcDias.splice(i,1); } calcRenderDias(); calcSalvar(); }
+function calcAddDia(){ const u=calcDias[calcDias.length-1]||{}; calcDias.push({nome:'Dia '+(calcDias.length+1), ini:u.ini||'06:00', fim:u.fim||'14:00'}); calcDias[calcDias.length-1].horas=calcHorasDe(calcDias[calcDias.length-1]); calcRenderDias(); calcSalvar(); }
 function calcProd(){
   const kgh=parseFloat((document.getElementById('calc-kgh')||{}).value)||0;
   const pf=parseFloat((document.getElementById('calc-fardo')||{}).value)||30;
   let totHoras=0;
   calcDias.forEach((d,i)=>{
+    d.horas=calcHorasDe(d);
     totHoras+=(d.horas||0);
     const sub=document.getElementById('calc-sub-'+i);
-    if(sub) sub.textContent=(kgh*(d.horas||0)).toLocaleString('pt-BR')+' kg';
+    if(sub){ const hh=Math.round(d.horas*100)/100;
+      sub.innerHTML=`<b>${hh.toLocaleString('pt-BR')} h</b><br>${(Math.round(kgh*(d.horas||0))).toLocaleString('pt-BR')} kg`; }
   });
   const totKg=kgh*totHoras;
   const fardos=pf>0?Math.floor(totKg/pf):0;
@@ -6558,7 +6577,7 @@ setInterval(()=>{
 initAuth();
 
 // ===== Versão do app + atualização automática =====
-const APP_VERSAO = 'v159';   // <- número trocado a cada atualização
+const APP_VERSAO = 'v160';   // <- número trocado a cada atualização
 (function(){
   const tag=document.getElementById('ver-tag'); if(tag) tag.textContent=APP_VERSAO;
   const lv=document.getElementById('login-ver');
