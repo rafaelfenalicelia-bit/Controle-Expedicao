@@ -641,7 +641,7 @@ textarea:focus{outline:none;border-color:var(--red);box-shadow:0 0 0 2px rgba(20
 .pp-pos.com-aviso{z-index:1}
 .pp-pos.com-aviso .pp-venc-badge{top:2px;right:2px;width:14px;height:14px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:900;color:#fff;border:1.5px solid #fff;line-height:1}
 .pp-pos.venc-alerta .pp-venc-badge{background:#F9A825}.pp-pos.venc-urgente .pp-venc-badge{background:#E53935}.pp-pos.venc-semval .pp-venc-badge{background:#8E44D9}.pp-pos.venc-vencido .pp-venc-badge{background:#D32F2F}
-.pp-cores-leg{margin:6px 0 10px}
+.pp-sw{width:18px;height:14px;border-radius:3px;flex-shrink:0;display:inline-block}
 .pp-leg-tit{background:none;border:none;font-family:inherit;font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.04em;cursor:pointer;padding:2px 0;display:flex;gap:8px;align-items:center}
 .pp-leg-tit span{font-weight:600;color:var(--red);text-transform:none;letter-spacing:0}
 .pp-leg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:3px 12px;margin-top:4px}
@@ -1328,13 +1328,12 @@ textarea:focus{outline:none;border-color:var(--red);box-shadow:0 0 0 2px rgba(20
   </div>
   <div class="pp-filtros" id="pp-filtros">
     <button class="pp-fbtn on" data-f="TODOS" onclick="ppFiltrar('TODOS')">Todos</button>
-    <button class="pp-fbtn" data-f="BATATA" onclick="ppFiltrar('BATATA')"><span class="pp-dot" style="background:#2E7D32"></span>Batata</button>
-    <button class="pp-fbtn" data-f="FARINHA" onclick="ppFiltrar('FARINHA')"><span class="pp-dot" style="background:#5D4037"></span>Farinha</button>
-    <button class="pp-fbtn" data-f="TAPIOCA" onclick="ppFiltrar('TAPIOCA')"><span class="pp-dot" style="background:#00695C"></span>Tapioca</button>
-    <button class="pp-fbtn" data-f="FECULA" onclick="ppFiltrar('FECULA')"><span class="pp-dot" style="background:#455A64"></span>Fécula</button>
+    <button class="pp-fbtn" data-f="BATATA" onclick="ppFiltrar('BATATA')">Batata</button>
+    <button class="pp-fbtn" data-f="FARINHA" onclick="ppFiltrar('FARINHA')">Farinha</button>
+    <button class="pp-fbtn" data-f="TAPIOCA" onclick="ppFiltrar('TAPIOCA')">Tapioca</button>
+    <button class="pp-fbtn" data-f="FECULA" onclick="ppFiltrar('FECULA')">Fécula</button>
     <button class="pp-fbtn" data-f="SEMVAL" onclick="ppFiltrar('SEMVAL')" title="Posições com produto e sem validade preenchida"><span class="pp-dot" style="background:#fff;box-shadow:inset 0 0 0 3px #7B1FA2"></span>Sem validade <b id="pp-semval-n" style="color:#7B1FA2"></b></button>
   </div>
-  <div class="pp-cores-leg" id="pp-cores-leg"></div>
 
   <div class="pp-resumo-prod" id="pp-resumo-prod"></div>
 
@@ -5846,6 +5845,12 @@ const PP_COR_ITEM={
 };
 const PP_COR_NOMES={"1419": "FARINHA BRANCA", "1421": "FARINHA AMARELA", "1425": "TAPIOCA 20X500 (CX)", "1426": "TAPIOCA 10X1 (CX)", "1461": "FARINHA TORRADA", "1657": "FECULA 10X1", "1811": "BATATA TRADI CX 100G", "1813": "BATATA EXTRA FINA CX 100G", "2081": "BATATA TRADI CX 400G", "2082": "BATATA TRADI CX 10X0,8", "2138": "BATATA CHIPS CEBOLA E SALSA CX 25X0,03", "2191": "BATATA CHIPS PICANHA CX 20X0,03", "2192": "BATATA CHIPS ORIGINAL CX 20X0,03", "2193": "BATATA CHIPS CEBOLA E SALSA CX 20X0,03", "2208": "BATATA PALHA TRADI CX 18X0,09", "2209": "BATATA PALHA EXTRA FINA CX 18X0,09", "2210": "BATATA PALHA TRADI CX 12X0,190", "2211": "BATATA PALHA TRADI CX 30X0,07", "2229": "BATATA PALHA TRADI CX 10X0,4"};   // nome da lista de cores (reserva, se o cadastro não tiver o item)
 function ppCorItem(cod){ return PP_COR_ITEM[+cod]||null; }
+// quadradinho com a cor do produto (o "gabarito"), usado na lista do filtro
+function ppSwatch(cod){
+  const ci=ppCorItem(cod); const g=PP_CORES[ppGrupo(cod)];
+  if(ci) return `<span class="pp-sw" title="${ci.cor}" style="background:${ci.hex}${ci.hex==='#FFFFFF'?';box-shadow:inset 0 0 0 1px #BDB3B3':''}"></span>`;
+  return `<span class="pp-sw ${g||''}"></span>`;
+}
 let _ppLegAberta=true; try{ _ppLegAberta=localStorage.getItem('controle_pp_leg_v1')!=='0'; }catch(e){}
 function ppLegToggle(){ _ppLegAberta=!_ppLegAberta; try{ localStorage.setItem('controle_pp_leg_v1',_ppLegAberta?'1':'0'); }catch(e){} ppRenderLegCores(); }
 function ppRenderLegCores(){
@@ -6295,7 +6300,7 @@ function ppMontarResumoProduto(){
     r.validades[v].paletes++; r.validades[v].qtd+=(parseFloat(at.qtd)||0); r.validades[v].pos.push(id);
   });
   const cods=Object.keys(porItem);
-  const dotF = filtroSV ? '<span class="pp-rp-dot" style="background:#fff;box-shadow:inset 0 0 0 3px #7B1FA2"></span>' : '<span class="pp-rp-dot '+PP_CORES[ppFiltroAtivo]+'"></span>';
+  const dotF = filtroSV ? '<span class="pp-rp-dot" style="background:#fff;box-shadow:inset 0 0 0 3px #7B1FA2"></span>' : '';
   let html='<div class="pp-rp-titulo">'+dotF+'Resumo · '+tituloF+'</div>';
   if(cods.length===0){ html+='<div class="pp-rp-vazio">'+(filtroSV?'Todas as posições ocupadas têm validade preenchida ✓':'Nenhum palete de '+tituloF+' armazenado no momento.')+'</div>'; box.innerHTML=html; box.classList.add('show'); return; }
   let totPal=0,totQtd=0;
@@ -6304,7 +6309,7 @@ function ppMontarResumoProduto(){
     const r=porItem[cod]; totPal+=r.paletes; totQtd+=r.qtd;
     const aberto=ppItensAbertos[cod]?' aberto':'';
     html+='<div class="pp-rp-item'+aberto+'">';
-    html+='<div class="pp-rp-linha" onclick="ppToggleItem('+cod+')"><div class="pp-rp-nome"><span class="pp-rp-seta">▼</span><span class="pp-rp-cod">'+cod+'</span> '+ppNome(cod)+'</div>'
+    html+='<div class="pp-rp-linha" onclick="ppToggleItem('+cod+')"><div class="pp-rp-nome"><span class="pp-rp-seta">▼</span>'+ppSwatch(cod)+'<span class="pp-rp-cod">'+cod+'</span> '+ppNome(cod)+'</div>'
       +'<div class="pp-rp-vals"><div class="pp-rp-val"><div class="n">'+r.paletes+'</div><div class="l">paletes</div></div><div class="pp-rp-val"><div class="n">'+r.qtd+'</div><div class="l">itens</div></div></div></div>';
     const vals=Object.keys(r.validades).sort((a,b)=>{ if(a==='sem')return 1; if(b==='sem')return -1; return a.localeCompare(b); });
     html+='<div class="pp-rp-sub">';
@@ -6375,7 +6380,6 @@ function ppResumo(){
   est.modulos.forEach(([nome,porNivel,niveis])=>{ const tot=porNivel*niveis; let oc=0; Object.keys(e).forEach(id=>{ if(id.startsWith(nome))oc++; }); const el=document.getElementById('pp-oc-'+nome); if(el) el.textContent=' ('+oc+'/'+tot+' cheias)'; });
 }
 function ppInit(){
-  try{ ppRenderLegCores(); }catch(e){}
   _ppItensCache=null;   // relê o cadastro (itens novos aparecem)
   ppAtualizarChipAviso();
   if(!ppMontado){ ppEstrutCarregar(); ppCarregarLocal(); ppMontarMapa(); ppMontado=true; }
@@ -6619,7 +6623,7 @@ setInterval(()=>{
 initAuth();
 
 // ===== Versão do app + atualização automática =====
-const APP_VERSAO = 'v161';   // <- número trocado a cada atualização
+const APP_VERSAO = 'v162';   // <- número trocado a cada atualização
 (function(){
   const tag=document.getElementById('ver-tag'); if(tag) tag.textContent=APP_VERSAO;
   const lv=document.getElementById('login-ver');
