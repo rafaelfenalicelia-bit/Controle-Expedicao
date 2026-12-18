@@ -634,13 +634,25 @@ textarea:focus{outline:none;border-color:var(--red);box-shadow:0 0 0 2px rgba(20
 .pp-pos .pp-det{font-size:8px;opacity:.92;font-weight:500;margin-top:1px}
 .pp-pos.apagado{opacity:.18}
 .pp-b-batata{background:#2E7D32}.pp-b-farinha{background:#5D4037}.pp-b-tapioca{background:#00695C}.pp-b-fecula{background:#455A64}
-.pp-pos.venc-alerta{box-shadow:inset 0 0 0 3px #E8A200}
-.pp-pos.venc-urgente{box-shadow:inset 0 0 0 3px #FF3B30}
-.pp-pos.venc-semval{box-shadow:inset 0 0 0 3px #B47CFF}
+.pp-pos.pp-branca{box-shadow:inset 0 0 0 1px #CFC4C4}
+.pp-pos.venc-alerta{outline:3px solid #F9A825;outline-offset:1px}
+.pp-pos.venc-urgente{outline:3px solid #E53935;outline-offset:1px}
+.pp-pos.venc-semval{outline:3px dashed #8E44D9;outline-offset:1px}
+.pp-pos.com-aviso{z-index:1}
+.pp-pos.com-aviso .pp-venc-badge{top:2px;right:2px;width:14px;height:14px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:900;color:#fff;border:1.5px solid #fff;line-height:1}
+.pp-pos.venc-alerta .pp-venc-badge{background:#F9A825}.pp-pos.venc-urgente .pp-venc-badge{background:#E53935}.pp-pos.venc-semval .pp-venc-badge{background:#8E44D9}.pp-pos.venc-vencido .pp-venc-badge{background:#D32F2F}
+.pp-cores-leg{margin:6px 0 10px}
+.pp-leg-tit{background:none;border:none;font-family:inherit;font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.04em;cursor:pointer;padding:2px 0;display:flex;gap:8px;align-items:center}
+.pp-leg-tit span{font-weight:600;color:var(--red);text-transform:none;letter-spacing:0}
+.pp-leg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:3px 12px;margin-top:4px}
+.pp-leg-it{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--text2);min-width:0}
+.pp-leg-it i{width:18px;height:13px;border-radius:3px;flex-shrink:0}
+.pp-leg-it b{color:var(--text);font-size:10.5px}
+.pp-leg-it span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pp-tag-semval{color:#7B1FA2;font-weight:700}
 .pp-sub-pos{font-size:10.5px;color:var(--text3);margin-left:6px}
-.pp-pos.venc-vencido{box-shadow:inset 0 0 0 3px #D32F2F;animation:ppPisca 1.3s infinite}
-@keyframes ppPisca{0%,100%{box-shadow:inset 0 0 0 3px #D32F2F}50%{box-shadow:inset 0 0 0 3px rgba(211,47,47,.35)}}
+.pp-pos.venc-vencido{outline:3px solid #D32F2F;outline-offset:1px;animation:ppPisca 1.3s infinite}
+@keyframes ppPisca{0%,100%{outline-color:#D32F2F}50%{outline-color:rgba(211,47,47,.25)}}
 .pp-venc-badge{position:absolute;top:2px;right:3px;font-size:9px}
 .pp-legenda{display:flex;gap:14px;justify-content:center;margin-top:10px;font-size:11px;flex-wrap:wrap}
 .pp-legenda span{display:flex;align-items:center;gap:5px;color:var(--text2)}
@@ -1322,6 +1334,7 @@ textarea:focus{outline:none;border-color:var(--red);box-shadow:0 0 0 2px rgba(20
     <button class="pp-fbtn" data-f="FECULA" onclick="ppFiltrar('FECULA')"><span class="pp-dot" style="background:#455A64"></span>Fécula</button>
     <button class="pp-fbtn" data-f="SEMVAL" onclick="ppFiltrar('SEMVAL')" title="Posições com produto e sem validade preenchida"><span class="pp-dot" style="background:#fff;box-shadow:inset 0 0 0 3px #7B1FA2"></span>Sem validade <b id="pp-semval-n" style="color:#7B1FA2"></b></button>
   </div>
+  <div class="pp-cores-leg" id="pp-cores-leg"></div>
 
   <div class="pp-resumo-prod" id="pp-resumo-prod"></div>
 
@@ -5818,6 +5831,31 @@ status(API_URL?'online':'');
 // ===== Porta-Paletes (versão visual — ainda não persiste) =====
 const PP_ITENS=[{"cod":1419,"nome":"FARINHA BRANCA","grupo":"FARINHA"},{"cod":1421,"nome":"FARINHA AMARELA","grupo":"FARINHA"},{"cod":1425,"nome":"TAPIOCA 20X500 (CX)","grupo":"TAPIOCA"},{"cod":1426,"nome":"TAPIOCA 10X1 (CX)","grupo":"TAPIOCA"},{"cod":1461,"nome":"FARINHA TORRADA","grupo":"FARINHA"},{"cod":1649,"nome":"TAPIOCA 20X500 (FD)","grupo":"TAPIOCA"},{"cod":1650,"nome":"TAPIOCA 10X1 (FD)","grupo":"TAPIOCA"},{"cod":1657,"nome":"FECULA 10X1","grupo":"FECULA"},{"cod":1811,"nome":"BATATA TRADI CX 100G","grupo":"BATATA"},{"cod":1813,"nome":"BATATA EXTRA FINA CX 100G","grupo":"BATATA"},{"cod":1859,"nome":"FECULA 20X1","grupo":"FECULA"},{"cod":1930,"nome":"BATATA TRADI FD 400G","grupo":"BATATA"},{"cod":1931,"nome":"BATATA TRADI FD 800G","grupo":"BATATA"},{"cod":2081,"nome":"BATATA TRADI CX 400G","grupo":"BATATA"},{"cod":2082,"nome":"BATATA TRADI CX 800G","grupo":"BATATA"},{"cod":2137,"nome":"BATATA CHIPS ORIGINAL","grupo":"BATATA"},{"cod":2138,"nome":"BATATA CHIPS CEBOLA E SALSA","grupo":"BATATA"},{"cod":2139,"nome":"BATATA CHIPS CHURRASCO","grupo":"BATATA"}];
 const PP_CORES={BATATA:'pp-b-batata',FARINHA:'pp-b-farinha',TAPIOCA:'pp-b-tapioca',FECULA:'pp-b-fecula'};
+// cor de cada produto no mapa do porta-paletes (sem cor aqui = cor do grupo, como antes). esc = texto escuro (cor clara)
+const PP_COR_ITEM={
+  1419:{hex:'#8D8D8D',cor:'Cinza'},          1421:{hex:'#FBC02D',cor:'Amarela',esc:1},
+  1425:{hex:'#FFFFFF',cor:'Branca',esc:1},   1426:{hex:'#F8A5C2',cor:'Rosa',esc:1},
+  1461:{hex:'#6D4C41',cor:'Marrom'},         1657:{hex:'#1B5E20',cor:'Verde escuro'},
+  1811:{hex:'#EF6C00',cor:'Laranja'},        1813:{hex:'#C62828',cor:'Vermelho'},
+  2081:{hex:'#6A1B9A',cor:'Roxo'},           2082:{hex:'#00838F',cor:'Turquesa'},
+  2138:{hex:'#CDDC39',cor:'Verde-limão',esc:1}, 2191:{hex:'#212121',cor:'Preto'},
+  2192:{hex:'#1565C0',cor:'Azul'},           2193:{hex:'#43A047',cor:'Verde médio'},
+  2208:{hex:'#7B1F3A',cor:'Vinho'},          2209:{hex:'#C5A3E6',cor:'Lilás',esc:1},
+  2210:{hex:'#A67C00',cor:'Mostarda'},       2211:{hex:'#D2A679',cor:'Caramelo',esc:1},
+  2229:{hex:'#FF7F66',cor:'Coral',esc:1}
+};
+const PP_COR_NOMES={"1419": "FARINHA BRANCA", "1421": "FARINHA AMARELA", "1425": "TAPIOCA 20X500 (CX)", "1426": "TAPIOCA 10X1 (CX)", "1461": "FARINHA TORRADA", "1657": "FECULA 10X1", "1811": "BATATA TRADI CX 100G", "1813": "BATATA EXTRA FINA CX 100G", "2081": "BATATA TRADI CX 400G", "2082": "BATATA TRADI CX 10X0,8", "2138": "BATATA CHIPS CEBOLA E SALSA CX 25X0,03", "2191": "BATATA CHIPS PICANHA CX 20X0,03", "2192": "BATATA CHIPS ORIGINAL CX 20X0,03", "2193": "BATATA CHIPS CEBOLA E SALSA CX 20X0,03", "2208": "BATATA PALHA TRADI CX 18X0,09", "2209": "BATATA PALHA EXTRA FINA CX 18X0,09", "2210": "BATATA PALHA TRADI CX 12X0,190", "2211": "BATATA PALHA TRADI CX 30X0,07", "2229": "BATATA PALHA TRADI CX 10X0,4"};   // nome da lista de cores (reserva, se o cadastro não tiver o item)
+function ppCorItem(cod){ return PP_COR_ITEM[+cod]||null; }
+let _ppLegAberta=true; try{ _ppLegAberta=localStorage.getItem('controle_pp_leg_v1')!=='0'; }catch(e){}
+function ppLegToggle(){ _ppLegAberta=!_ppLegAberta; try{ localStorage.setItem('controle_pp_leg_v1',_ppLegAberta?'1':'0'); }catch(e){} ppRenderLegCores(); }
+function ppRenderLegCores(){
+  const box=document.getElementById('pp-cores-leg'); if(!box) return;
+  const cods=Object.keys(PP_COR_ITEM).map(Number).sort((a,b)=>a-b);
+  let h=`<button class="pp-leg-tit" onclick="ppLegToggle()">🎨 Cores dos produtos <span>${_ppLegAberta?'▲ esconder':'▼ mostrar'}</span></button>`;
+  if(_ppLegAberta){ h+='<div class="pp-leg-grid">'+cods.map(c=>{ const k=PP_COR_ITEM[c];
+      return `<div class="pp-leg-it" title="${esc(k.cor)}"><i style="background:${k.hex}${k.hex==='#FFFFFF'?';box-shadow:inset 0 0 0 1px #BDB3B3':''}"></i><b>${c}</b><span>${esc((ppNome(c)&&String(ppNome(c))!==String(c)?ppNome(c):'')||PP_COR_NOMES[c]||'')}</span></div>`; }).join('')+'</div>'; }
+  box.innerHTML=h;
+}
 const PP_NOMES_GRUPO={BATATA:'Batata',FARINHA:'Farinha',TAPIOCA:'Tapioca',FECULA:'Fécula'};
 // estruturas dos dois locais: [nome do módulo, posições por nível, nº de níveis]
 // estrutura PADRÃO (usada só se não houver nada salvo). Agora é EDITÁVEL e sincronizada.
@@ -6049,14 +6087,17 @@ function ppMontarMapa(){
 function ppPintar(id){
   const el=document.getElementById('pp-p-'+id); if(!el) return;
   const at=ppEstadoLocal()[id];
-  if(!at){ el.className='pp-pos vazio'; el.innerHTML=id; el.removeAttribute('title'); ppFiltroPos(id); return; }
-  const cor=PP_CORES[ppGrupo(at.cod)]||'pp-b-fecula';
-  let cls='pp-pos '+cor; const dias=ppDiasVenc(at.val); let badge='';
+  if(!at){ el.className='pp-pos vazio'; el.style.background=''; el.style.color=''; el.innerHTML=id; el.removeAttribute('title'); ppFiltroPos(id); return; }
+  const ci=ppCorItem(at.cod);
+  const cor=ci?'':(PP_CORES[ppGrupo(at.cod)]||'pp-b-fecula');
+  el.style.background=ci?ci.hex:''; el.style.color=ci&&ci.esc?'#1D1616':'';
+  let cls='pp-pos '+cor+(ci&&ci.hex==='#FFFFFF'?' pp-branca':''); const dias=ppDiasVenc(at.val); let badge='';
   const nv=ppNivel(at.cod, at.val);
   if(nv==='semval'){ cls+=' venc-semval'; badge='<span class="pp-venc-badge">?</span>'; }
   else if(nv==='vencido'){ cls+=' venc-vencido'; badge='<span class="pp-venc-badge">⚠</span>'; }
   else if(nv==='urgente'){ cls+=' venc-urgente'; badge='<span class="pp-venc-badge">!</span>'; }
   else if(nv==='alerta'){ cls+=' venc-alerta'; badge='<span class="pp-venc-badge">•</span>'; }
+  if(nv && nv!=='ok') cls+=' com-aviso';
   el.className=cls;
   let txt=id+badge+'<span class="pp-det">'+at.cod+'</span>'; if(at.qtd) txt+='<span class="pp-det">'+at.qtd+' un</span>';
   el.innerHTML=txt;
@@ -6334,6 +6375,7 @@ function ppResumo(){
   est.modulos.forEach(([nome,porNivel,niveis])=>{ const tot=porNivel*niveis; let oc=0; Object.keys(e).forEach(id=>{ if(id.startsWith(nome))oc++; }); const el=document.getElementById('pp-oc-'+nome); if(el) el.textContent=' ('+oc+'/'+tot+' cheias)'; });
 }
 function ppInit(){
+  try{ ppRenderLegCores(); }catch(e){}
   _ppItensCache=null;   // relê o cadastro (itens novos aparecem)
   ppAtualizarChipAviso();
   if(!ppMontado){ ppEstrutCarregar(); ppCarregarLocal(); ppMontarMapa(); ppMontado=true; }
@@ -6577,7 +6619,7 @@ setInterval(()=>{
 initAuth();
 
 // ===== Versão do app + atualização automática =====
-const APP_VERSAO = 'v160';   // <- número trocado a cada atualização
+const APP_VERSAO = 'v161';   // <- número trocado a cada atualização
 (function(){
   const tag=document.getElementById('ver-tag'); if(tag) tag.textContent=APP_VERSAO;
   const lv=document.getElementById('login-ver');
