@@ -2959,14 +2959,11 @@ function pesoDaCarga(c){
 function fmtFardos(n){ const r=Math.round(n*10)/10; return (Number.isInteger(r)?r:r.toFixed(1)).toString().replace('.',','); }
 // Fardos de uma carga: converte ITEM A ITEM pela máquina de cada um.
 // 10X1 usa fardo de 10 kg; todo o resto (30X1, 6X5, granel, etc.) usa 30 kg.
+// Fardos EQUIVALENTES de 30 kg: peso total da carga ÷ 30 (mesma regra do Resumo da Programação).
+// Antes o fardo da 10X1 contava como 10 kg e era somado com os de 30 kg, inflando o total.
 function fardosDaCarga(c){
-  return (c.itens||[]).reduce((s,it)=>{
-    const peso=it.peso||0; if(!peso) return s;
-    const p=PMAP[it.cod];
-    const nome=(p&&p.nome)||it.nome||'';
-    const kgFardo = /10X1/i.test(nome) ? 10 : 30;
-    return s + peso/kgFardo;
-  },0);
+  const kg=(c.itens||[]).reduce((s,it)=>s+(it.peso||0),0);
+  return kg/30;
 }
 function limparDash(){ document.getElementById('d-ini').value=''; document.getElementById('d-fim').value=''; renderDash(); }
 
@@ -3071,14 +3068,16 @@ function buildFardosTable(cargasPeriodo){
     const est=_estT[cod]||0;
     const falta=Math.max(0, d.qtd-est);
     const faltaKg = d.granel ? falta : (d.peso>0 ? falta*d.peso : 0);
-    return {nome:d.nome, tp:d.tp, granel:d.granel, aCar:d.qtd, est, falta, faltaKg};
+    const kgDe=q=> d.granel ? q : (d.peso>0 ? q*d.peso : 0);
+    return {nome:d.nome, tp:d.tp, granel:d.granel, aCar:d.qtd, est, falta, faltaKg, aCarKg:kgDe(d.qtd), estKg:kgDe(est)};
   });
   linhas.sort((a,b)=>{ const ra=ORD_GRUPO[a.tp]!=null?ORD_GRUPO[a.tp]:50, rb=ORD_GRUPO[b.tp]!=null?ORD_GRUPO[b.tp]:50; if(ra!==rb)return ra-rb; return (a.nome||'').localeCompare(b.nome||''); });
   const un=(v,g)=> (Math.round(v)).toLocaleString('pt-BR')+(g?' kg':'');
   let tCar=0,tEst=0,tFalta=0,tKg=0, corpo='';
   let idx=0;
   linhas.forEach(l=>{
-    if(!l.granel){ tCar+=l.aCar; tEst+=l.est; tFalta+=l.falta; }   // granel é kg: fica fora dos totais em fardos
+    // totais em fardos EQUIVALENTES de 30 kg (peso ÷ 30): itens de pesos diferentes (10X1 = 10 kg, caixas…) não se somam direto
+    tCar+=l.aCarKg/30; tEst+=l.estKg/30; tFalta+=l.faltaKg/30;
     tKg+=l.faltaKg;
     const podeSel = l.falta>0;
     const chkCell = podeSel
@@ -3097,7 +3096,7 @@ function buildFardosTable(cargasPeriodo){
   return linhas.length
     ? `<table class="df-tbl"><thead><tr><th class="df-chk">✓</th><th class="df-desc">Descrição</th><th>A carregar</th><th>Em estoque</th><th>Falta produzir</th><th>Falta (kg)</th></tr></thead>
        <tbody>${corpo}</tbody>
-       <tfoot><tr><td class="df-chk"></td><td class="df-desc">TOTAL <span style="font-weight:400;font-size:10px">(fardos; granel só no kg)</span></td><td>${un(tCar)}</td><td>${un(tEst)}</td><td class="df-falta">${un(tFalta)}</td><td class="df-kg">${fmtKg(tKg)}</td></tr></tfoot></table>`
+       <tfoot><tr><td class="df-chk"></td><td class="df-desc">TOTAL <span style="font-weight:400;font-size:10px">(fardos de 30 kg = peso ÷ 30)</span></td><td>${un(Math.round(tCar))}</td><td>${un(Math.round(tEst))}</td><td class="df-falta">${un(Math.round(tFalta))}</td><td class="df-kg">${fmtKg(tKg)}</td></tr></tfoot></table>`
     : '<div class="empty">Nada programado no período</div>';
 }
 // abre a tabela de fardos num modal, usando o período filtrado da Agenda
@@ -3179,6 +3178,7 @@ function somarFardSel(){
   chks.forEach(ch=>{ if(ch.checked){ f+=+ch.dataset.fardos||0; k+=+ch.dataset.kg||0; n++; }
     const tr=ch.closest('tr'); if(tr) tr.classList.toggle('df-selrow', ch.checked); });
   const nf=document.getElementById('df-nsel'); if(nf) nf.textContent=n;
+  f=k/30;   // fardos equivalentes de 30 kg (peso ÷ 30)
   const tf=document.getElementById('df-tfardos'); if(tf) tf.textContent=Math.round(f).toLocaleString('pt-BR');
   const tk=document.getElementById('df-tkg'); if(tk) tk.textContent=fmtKg(k);
 }
@@ -6632,7 +6632,7 @@ setInterval(()=>{
 initAuth();
 
 // ===== Versão do app + atualização automática =====
-const APP_VERSAO = 'v164';   // <- número trocado a cada atualização
+const APP_VERSAO = 'v165';   // <- número trocado a cada atualização
 (function(){
   const tag=document.getElementById('ver-tag'); if(tag) tag.textContent=APP_VERSAO;
   const lv=document.getElementById('login-ver');
