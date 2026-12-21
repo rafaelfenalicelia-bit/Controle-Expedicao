@@ -3441,6 +3441,8 @@ function exportarResumoProg(){
   dias.forEach(d=>porDiaMaq[d]={'6X5':0,'30X1':0,'10X1':0});
   const granelDia={};  // data -> kg de itens a granel
   dias.forEach(d=>granelDia[d]=0);
+  const kgMaqDia={};   // data -> kg dos itens das máquinas (peso real: fardo da 10X1 = 10 kg, 6X5/30X1 = 30 kg)
+  dias.forEach(d=>kgMaqDia[d]=0);
   cf.forEach(c=>{
     const d=c.data;
     c.itens.forEach(it=>{
@@ -3449,6 +3451,8 @@ function exportarResumoProg(){
       if(!p) return;
       const m=maqDoProduto(p); if(!m) return;
       porDiaMaq[d][m]+= qtdEmFardos(p, it.qtd, m);
+      const ehKg=/\bKG\b/i.test(p.nome||'');
+      kgMaqDia[d]+= ehKg ? (it.qtd||0) : (it.qtd||0)*((p.peso>0)?p.peso:KG_POR_FARDO[m]);
     });
   });
   // sem números quebrados: arredonda cada célula; os totais somam as células já arredondadas (a tabela fecha)
@@ -3457,7 +3461,7 @@ function exportarResumoProg(){
   let maqBody='';
   maqs.forEach(m=>{
     let lin=0; const cels=dias.map(d=>{ const v=porDiaMaq[d][m]; lin+=v; totMaq[m]+=v; return `<td class="cel">${ff(v)}</td>`; }).join('');
-    maqBody+=`<tr><td class="maq">${m}</td>${cels}<td class="tot">${ff(lin)}</td></tr>`;
+    maqBody+=`<tr><td class="maq">${m}${m==='10X1'?'<div class="gfd">fardo de 10 kg</div>':''}</td>${cels}<td class="tot">${ff(lin)}</td></tr>`;
   });
   // linha do GRANEL: mostra o kg e, embaixo, quanto vira em fardos (kg ÷ 30) para entrar no total
   const kgFmt=v=>Math.round(v).toLocaleString('pt-BR');
@@ -3467,10 +3471,12 @@ function exportarResumoProg(){
     const cels=dias.map(d=>granelDia[d]>0?`<td class="cel">${kgFmt(granelDia[d])} kg<div class="gfd">= ${ff(granelFd[d])} fd</div></td>`:`<td class="cel">${ff(0)}</td>`).join('');
     maqBody+=`<tr><td class="maq">GRANEL<div class="gfd">kg ÷ 30</div></td>${cels}<td class="tot">${kgFmt(granelKgTot)} kg<div class="gfd">= ${ff(granelFdTot)} fd</div></td></tr>`;
   }
-  // linha total por dia (fardos das máquinas + granel convertido em fardos)
-  let totGeral=0;
-  const celsTot=dias.map(d=>{ const v=maqs.reduce((s,m)=>s+porDiaMaq[d][m],0)+granelFd[d]; totGeral+=v; return `<td class="cel">${ff(v)}</td>`; }).join('');
-  maqBody+=`<tr><td class="maq">TOTAL/DIA</td>${celsTot}<td class="tot">${ff(totGeral)}</td></tr>`;
+  // linha total por dia = PESO total do dia ÷ 30 (fardos equivalentes de 30 kg).
+  // Não dá para somar os fardos direto: o fardo da 10X1 pesa 10 kg e o da 6X5/30X1 pesa 30 kg.
+  let totGeral=0, totKg=0;
+  const celsTot=dias.map(d=>{ const kg=Math.round(kgMaqDia[d]+granelDia[d]); const v=Math.round(kg/30); totGeral+=v; totKg+=kg;
+    return `<td class="cel">${ff(v)}<div class="gfd">${kgFmt(kg)} kg</div></td>`; }).join('');
+  maqBody+=`<tr><td class="maq">TOTAL/DIA<div class="gfd">fardos de 30 kg</div></td>${celsTot}<td class="tot">${ff(totGeral)}<div class="gfd">${kgFmt(totKg)} kg</div></td></tr>`;
   let maqHead='<tr><th>Máquina</th>'+dias.map(d=>`<th class="dia">${fmtCol(d)}</th>`).join('')+'<th class="num">TOTAL</th></tr>';
 
   // ---- observações ----
@@ -6626,7 +6632,7 @@ setInterval(()=>{
 initAuth();
 
 // ===== Versão do app + atualização automática =====
-const APP_VERSAO = 'v163';   // <- número trocado a cada atualização
+const APP_VERSAO = 'v164';   // <- número trocado a cada atualização
 (function(){
   const tag=document.getElementById('ver-tag'); if(tag) tag.textContent=APP_VERSAO;
   const lv=document.getElementById('login-ver');
